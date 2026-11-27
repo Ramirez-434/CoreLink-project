@@ -141,11 +141,26 @@ export async function deleteProduct(id: string) {
       return { success: false, error: "Acesso negado. Apenas administradores podem excluir produtos." };
     }
 
-    await prisma.$transaction([
-      prisma.subscription.deleteMany({ where: { productId: id } }),
-      prisma.order.deleteMany({ where: { productId: id } }),
-      prisma.product.delete({ where: { id } }),
+    // Integridade referencial: produtos com pedidos/assinaturas NÃO são apagados
+    // (preserva histórico financeiro e auditoria); são apenas desativados no catálogo.
+    const [orderCount, subCount] = await Promise.all([
+      prisma.order.count({ where: { productId: id } }),
+      prisma.subscription.count({ where: { productId: id } }),
     ]);
+
+    if (orderCount > 0 || subCount > 0) {
+      await prisma.product.update({ where: { id }, data: { isAvailable: false } });
+      revalidatePath("/admin/produtos");
+      revalidatePath("/sistemas");
+      revalidatePath("/");
+      return {
+        success: true,
+        archived: true,
+        message: `Produto possui ${orderCount} pedido(s) no histórico e foi desativado do catálogo (não excluído) para preservar a integridade dos dados.`,
+      };
+    }
+
+    await prisma.product.delete({ where: { id } });
 
     revalidatePath("/admin/produtos");
     revalidatePath("/admin/pedidos");

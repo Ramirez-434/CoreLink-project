@@ -24,13 +24,22 @@ export default async function PedidoConfirmadoPage({
       })
     : null;
 
+  const buyer = session?.user?.id
+    ? await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { name: true, companyName: true, document: true, stateRegistration: true },
+      })
+    : null;
+
   const softwareName = order?.product?.name || "Licença Corporativa HJ INFO";
   const amount = order ? order.totalAmount ?? order.product.price : null;
 
   const whatsappUrl = buildCommercialWhatsAppUrl({
     orderId: order?.id || requestedOrderId || "NOVO",
-    companyName: session?.user?.name || "Cliente Corporativo",
-    customerName: session?.user?.name || undefined,
+    companyName: buyer?.companyName?.trim() || buyer?.name || session?.user?.name || "Cliente Corporativo",
+    customerName: buyer?.name || session?.user?.name || undefined,
+    document: buyer?.document,
+    stateRegistration: buyer?.stateRegistration,
     softwares: [
       {
         orderId: order?.id || requestedOrderId || "NOVO",
@@ -77,7 +86,7 @@ export default async function PedidoConfirmadoPage({
           className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 px-6 rounded-xl hover-lift transition-all shadow-md text-sm"
         >
           <MessageCircle size={18} />
-          Iniciar Implantação no WhatsApp
+          Iniciar Pós-Venda no WhatsApp
         </a>
 
         <Link

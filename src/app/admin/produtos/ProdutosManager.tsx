@@ -84,10 +84,14 @@ export function ProdutosManager({ initialProducts }: { initialProducts: Product[
   };
 
   const handleDelete = async (id: string) => {
-    if (window.confirm("Tem certeza que deseja excluir permanentemente este produto e os pedidos de teste vinculados a ele?")) {
+    if (window.confirm("Tem certeza que deseja excluir este produto? (Se houver pedidos no histórico, ele será apenas desativado do catálogo.)")) {
       const res = await deleteProduct(id);
       if (res.success) {
-        setDeletedIds((prev) => [...prev, id]);
+        if ("archived" in res && res.archived) {
+          alert(res.message);
+        } else {
+          setDeletedIds((prev) => [...prev, id]);
+        }
         router.refresh();
       } else {
         alert(res.error || "Erro ao deletar produto.");

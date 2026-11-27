@@ -143,10 +143,29 @@ export async function GET(request: Request) {
     (o.totalAmount ?? o.product?.price ?? 0).toFixed(2).replace(".", ","),
   ]);
 
+  // Cabeçalho resumido com totalizadores em R$ (conferência contábil)
+  const amountOf = (o: (typeof orders)[number]) => o.totalAmount ?? o.product?.price ?? 0;
+  const brl = (n: number) =>
+    n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const completed = orders.filter((o) => o.status === "COMPLETED");
+  const pending = orders.filter((o) => o.status === "PENDING" || o.status === "PROCESSING");
+  const cancelled = orders.filter((o) => o.status === "CANCELLED");
+  const sum = (list: typeof orders) => list.reduce((acc, o) => acc + amountOf(o), 0);
+
+  const summary: (string | number)[][] = [
+    ["RESUMO DO RELATÓRIO DE PEDIDOS", `Gerado em ${new Date().toLocaleString("pt-BR")}`],
+    ["Total de pedidos", orders.length],
+    ["Concluídos", `${completed.length} — ${brl(sum(completed))}`],
+    ["Pendentes / Em implantação", `${pending.length} — ${brl(sum(pending))}`],
+    ["Cancelados", `${cancelled.length} — ${brl(sum(cancelled))}`],
+    ["RECEITA APROVADA (Concluídos)", brl(sum(completed))],
+    [""],
+  ];
+
   // BOM para o Excel reconhecer acentos + separador ";" (padrão pt-BR)
   const csv =
     "\uFEFF" +
-    [header, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n");
+    [...summary, header, ...rows].map((r) => r.map(csvCell).join(";")).join("\r\n");
 
   return new Response(csv, {
     headers: {
